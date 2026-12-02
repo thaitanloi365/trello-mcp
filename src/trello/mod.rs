@@ -316,12 +316,13 @@ impl Client {
         let abs = util::absolute(Path::new(destination))
             .map_err(|err| message(format!("resolve attachment destination: {err}")))?;
         let parent = abs.parent().unwrap_or(Path::new("/")).to_path_buf();
-        if !parent.is_dir() {
-            return Err(message(format!(
-                "attachment destination directory does not exist: {}",
+        // Agents often pass a path in a scratch folder they have not made yet.
+        std::fs::create_dir_all(&parent).map_err(|err| {
+            message(format!(
+                "create attachment directory {}: {err}",
                 parent.display()
-            )));
-        }
+            ))
+        })?;
         let mut tmp = tempfile::Builder::new()
             .prefix(".trello-attachment-")
             .suffix(".tmp")
@@ -695,7 +696,7 @@ mod tests {
         })
         .await;
         let dir = tempfile::tempdir().unwrap();
-        let destination = dir.path().join("out.pdf");
+        let destination = dir.path().join("new/out.pdf");
         let result = h
             .client
             .download_attachment("card-1", "att-1", destination.to_str().unwrap())
